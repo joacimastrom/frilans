@@ -1,25 +1,28 @@
-import { DIVIDEND_TAX, EMPLOYER_TAX, RESULT_TAX } from "@/lib/constants";
 import {
+  DIVIDEND_TAX,
+  EMPLOYER_TAX,
+  RESULT_TAX,
+  TAX_LIMIT,
+} from "@/lib/constants";
+import {
+  addThousandSeparator,
   getIncomeTax,
   getMaxSalary,
   getRevenueData,
   getSalaryData,
   getTaxBracket,
   getTaxData,
-  getTitleByPeriod,
 } from "@/lib/helpers";
 import { FinancialPost } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
-import ChartCard from "../ChartCard";
-import { IncomeTable } from "../IncomeTable";
-import MaxWidthSection from "../MaxWidthSection";
-import { ResultTable } from "../ResultTable";
-import TaxTable from "../TaxTable";
-import { Table, TableCell, TableRow } from "../ui/table";
-import AdditionalCosts from "./AdditionalCosts";
-import BenefitsCard from "./BenefitsCard";
-import CalculationSteps from "./CalculationSteps";
-import RevenueCard from "./RevenueCard";
+import Hero from "../Hero";
+import { Slider } from "../ui/slider";
+import CostsList from "./CostsList";
+import IncomeCurveCard, { NetIncomePoint } from "./charts/IncomeCurveCard";
+import MoneyFlowBar from "./MoneyFlowBar";
+import NumberField from "./NumberField";
+import { IncomeCard, RetainedCard, TaxesCard } from "./ResultCards";
+import StepSection from "./StepSection";
 
 export type Benefits = {
   salary: number;
@@ -92,10 +95,9 @@ const Form = () => {
   // Clamp the salary for calculations without modifying the user's selected value
   const effectiveSalary = Math.min(Math.max(0, benefits.salary), maxSalary);
 
-  const { incomeChartData, taxChartData, combinedChartData } = useMemo(() => {
+  const { incomeChartData, netIncomeChartData } = useMemo(() => {
     const incomeChartData = [];
-    const taxChartData = [];
-    const combinedChartData = [];
+    const netIncomeChartData: NetIncomePoint[] = [];
     let currentIncomeTaxData = getIncomeTax(0);
 
     for (let i = 0; i <= maxSalary; i++) {
@@ -110,22 +112,39 @@ const Form = () => {
         salaryObj.resultAfterSalary,
         currentIncomeTaxData
       );
-      taxChartData.push(taxObj);
-      const totalTaxPercent =
-        Math.round((taxObj.totalTax / salaryObj.totalIncome) * 10000) / 100;
-      combinedChartData.push({
+      netIncomeChartData.push({
         salary: i,
-        totalTaxPercent,
-        totalTax: taxObj.totalTax,
+        netMonthly:
+          i -
+          taxObj.monthlyIncomeTax +
+          (salaryObj.maxDividend - taxObj.dividendTax) / 12,
       });
     }
 
     return {
       incomeChartData,
-      taxChartData,
-      combinedChartData,
+      netIncomeChartData,
     };
   }, [resultBeforeSalary, maxSalary, benefits.pension]);
+
+  // Salary that maximizes the monthly net income ("optimal punkt")
+  const optimum = useMemo(
+    () =>
+      netIncomeChartData.reduce(
+        (acc, curr) => (curr.netMonthly > acc.netMonthly ? curr : acc),
+        netIncomeChartData[0]
+      ),
+    [netIncomeChartData]
+  );
+
+  const curveData = useMemo(() => {
+    const sampled = netIncomeChartData.filter(
+      ({ salary }) => salary % 500 === 0
+    );
+    const last = netIncomeChartData[netIncomeChartData.length - 1];
+    if (last && sampled[sampled.length - 1] !== last) sampled.push(last);
+    return sampled;
+  }, [netIncomeChartData]);
 
   const { maxDividend, balancedResult } = incomeChartData.find(
     ({ salary }) => salary === effectiveSalary
@@ -139,37 +158,28 @@ const Form = () => {
 
   const resultBeforeTax = resultBeforeSalary - totalSalaryCost;
   const resultTax = resultBeforeTax * RESULT_TAX;
-  const resultAfterTax = resultBeforeTax - resultTax;
 
   // Dividend calculations
   const dividendTax = maxDividend * DIVIDEND_TAX;
 
   // Income calculations
-  const { monthlyIncomeTax, yearlyIncomeTax, incomeTaxPercentage } =
-    getIncomeTax(effectiveSalary);
+  const { monthlyIncomeTax, yearlyIncomeTax } = getIncomeTax(effectiveSalary);
 
-  const salaryAfterTaxes = effectiveSalary - monthlyIncomeTax;
-  const dividendAfterTaxes = maxDividend - dividendTax;
+  const salaryAfterTax = effectiveSalary - monthlyIncomeTax;
+  const dividendAfterTax = maxDividend - dividendTax;
+  const dividendAfterTaxMonthly = dividendAfterTax / 12;
+  const totalInHand = salaryAfterTax + dividendAfterTaxMonthly;
 
-  const dividendAfterTaxesMonthly = dividendAfterTaxes / 12;
+  const { referenceSalary } = getTaxBracket(totalInHand);
 
-  const { referenceSalary } = getTaxBracket(
-    salaryAfterTaxes + dividendAfterTaxesMonthly
-  );
+  const totalTax = employerFee + yearlyIncomeTax + resultTax + dividendTax;
+  const taxPercentage =
+    resultBeforeSalary > 0 ? (totalTax / resultBeforeSalary) * 100 : 0;
 
-  const maxIncomeObject = incomeChartData.reduce((acc, curr) => {
-    if (curr.totalIncome > acc.totalIncome) {
-      return curr;
-    }
-    return acc;
-  }, incomeChartData[0]);
+  const pensionMonthly = (effectiveSalary * benefits.pension) / 100;
+  const pensionYearly = pensionMonthly * 12;
 
-  const minTaxObject = taxChartData.reduce((acc, curr) => {
-    if (curr.totalTax < acc.totalTax) {
-      return curr;
-    }
-    return acc;
-  }, taxChartData[0]);
+  const isOptimized = !optimum || totalInHand >= optimum.netMonthly * 0.995;
 
   const setSalary = (salary: number) =>
     setFormData({
@@ -182,89 +192,191 @@ const Form = () => {
 
   return (
     <>
-      <MaxWidthSection className="py-12">
-        <h2
-          id="calculate"
-          className="text-3xl mb-8 font-bold text-gray-900 max-w-4xl mx-auto text-center"
-        >
-          Räkna på din ekonomi
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-          <div className="flex flex-col">
-            <div className="space-y-2">
-              <RevenueCard
-                revenue={revenue}
-                setRevenue={(revenue: Revenue) =>
-                  setFormData({ ...formData, revenue })
-                }
-                totalRevenue={getTitleByPeriod(totalRevenue)}
+      <Hero
+        salaryAfterTax={salaryAfterTax}
+        dividendAfterTax={dividendAfterTaxMonthly}
+        totalInHand={totalInHand}
+        referenceSalary={referenceSalary}
+        isOptimized={isOptimized}
+        onOptimize={() => optimum && setSalary(optimum.salary)}
+      />
+      <section
+        id="calculator"
+        className="mx-auto w-full max-w-[1240px] px-5 pb-12 sm:px-12"
+      >
+        <div className="rounded-xl border border-border bg-surface p-6 sm:p-10 sm:pb-11">
+          <div className="grid grid-cols-1 gap-11 lg:grid-cols-[1fr_400px]">
+            <div className="flex flex-col gap-8">
+              <StepSection step={1} title="Ditt uppdrag">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <NumberField
+                    id="hourly-rate"
+                    label="Timpris"
+                    suffix="kr/tim"
+                    value={revenue.hourlyRate}
+                    min={0}
+                    onChange={(hourlyRate) =>
+                      setFormData({
+                        ...formData,
+                        revenue: { ...revenue, hourlyRate },
+                      })
+                    }
+                  />
+                  <NumberField
+                    id="scope"
+                    label="Omfattning"
+                    suffix="%"
+                    value={revenue.scope}
+                    min={0}
+                    max={150}
+                    onChange={(scope) =>
+                      setFormData({
+                        ...formData,
+                        revenue: { ...revenue, scope },
+                      })
+                    }
+                  />
+                </div>
+                <div className="mt-2.5 inline-block rounded-sm bg-success-bg px-3.5 py-[9px] text-[13.5px] text-success-text">
+                  = <b>{addThousandSeparator(totalRevenue)} kr</b> i intäkter
+                  per år (249 arbetsdagar)
+                </div>
+              </StepSection>
+
+              <StepSection step={2} title="Lön, semester & pension">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <label
+                    htmlFor="salary"
+                    className="text-[13px] font-semibold text-muted"
+                  >
+                    Månadslön
+                  </label>
+                  <button
+                    type="button"
+                    disabled={maxSalary * 12 < TAX_LIMIT}
+                    onClick={() => setSalary(Math.round(TAX_LIMIT / 12))}
+                    className="rounded-pill border border-primary-on-muted px-2.5 py-[3px] text-[12.5px] font-semibold text-primary transition-colors hover:bg-primary-tint disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                  >
+                    Skiktgränsen · {addThousandSeparator(TAX_LIMIT / 12)} kr
+                  </button>
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-1.5">
+                  <input
+                    id="salary"
+                    type="number"
+                    min={0}
+                    max={maxSalary}
+                    value={effectiveSalary.toString()}
+                    onChange={(e) => setSalary(Number(e.target.value))}
+                    style={{
+                      width: `calc(${Math.max(
+                        effectiveSalary.toString().length,
+                        1
+                      )}ch + 6px)`,
+                    }}
+                    className="bg-transparent text-[26px] font-extrabold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  />
+                  <span className="text-[26px] font-extrabold">kr</span>
+                </div>
+                <Slider
+                  min={0}
+                  max={maxSalary}
+                  step={1}
+                  value={[effectiveSalary]}
+                  onValueChange={([value]) => setSalary(Number(value))}
+                  className="mt-3.5"
+                />
+                <div className="mt-2 flex justify-between text-[11.5px] text-faint">
+                  <span>0 kr</span>
+                  <span>Max {addThousandSeparator(maxSalary)} kr</span>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <NumberField
+                    id="vacation"
+                    label="Semesterdagar"
+                    suffix="dagar"
+                    value={benefits.vacation}
+                    min={0}
+                    onChange={(vacation) =>
+                      setFormData({
+                        ...formData,
+                        benefits: { ...benefits, vacation },
+                      })
+                    }
+                    hint={`Indirekt kostnad ${addThousandSeparator(
+                      lostRevenue
+                    )} kr`}
+                  />
+                  <NumberField
+                    id="pension"
+                    label="Pension"
+                    suffix="% av lön"
+                    value={benefits.pension}
+                    min={0}
+                    max={100}
+                    step={0.5}
+                    onChange={(pension) =>
+                      setFormData({
+                        ...formData,
+                        benefits: { ...benefits, pension },
+                      })
+                    }
+                    hint={`${addThousandSeparator(pensionMonthly)} kr/mån`}
+                  />
+                </div>
+              </StepSection>
+
+              <StepSection
+                step={3}
+                title="Kostnader"
+                aside={`${addThousandSeparator(totalAdditionalCosts)} kr/år`}
+              >
+                <CostsList
+                  costs={costs}
+                  setCosts={(costs) => setFormData({ ...formData, costs })}
+                />
+              </StepSection>
+            </div>
+
+            <div className="flex flex-col gap-3.5 lg:sticky lg:top-24 lg:self-start">
+              <IncomeCard
+                salaryAfterTax={salaryAfterTax}
+                dividendAfterTax={dividendAfterTaxMonthly}
+                totalInHand={totalInHand}
               />
-              <BenefitsCard
-                effectiveSalary={effectiveSalary}
-                benefits={benefits}
-                setBenefits={(benefits) =>
-                  setFormData({ ...formData, benefits })
-                }
-                lostRevenue={lostRevenue}
-                maxSalary={maxSalary}
+              {optimum && (
+                <IncomeCurveCard
+                  data={curveData}
+                  maxSalary={maxSalary}
+                  salary={effectiveSalary}
+                  currentNet={totalInHand}
+                  optimum={optimum}
+                  taxBracketSalary={Math.round(TAX_LIMIT / 12)}
+                  onSelectSalary={setSalary}
+                />
+              )}
+              <TaxesCard
+                employerFee={employerFee}
+                incomeTax={yearlyIncomeTax}
+                resultTax={resultTax}
+                dividendTax={dividendTax}
+                totalTax={totalTax}
+                taxPercentage={taxPercentage}
               />
-              <AdditionalCosts
-                costs={costs}
-                setCosts={(costs) => setFormData({ ...formData, costs })}
-                totalCosts={totalAdditionalCosts}
-              />
+              <RetainedCard value={balancedResult} />
             </div>
           </div>
-          <div className="flex flex-col gap-2">
-            {/* <OptimisedCard
-              monthlySalary={maxIncomeObject.salary}
-              dividend={maxIncomeObject.maxDividend}
-              totalIncome={maxIncomeObject.totalIncome}
-            /> */}
-            <IncomeTable
-              salary={totalSalary}
-              dividend={maxDividend}
-              referenceSalary={referenceSalary}
-              setSalary={setSalary}
-              maxIncomeObject={maxIncomeObject}
-            />
-            <ResultTable
-                resultAfterTax={resultAfterTax}
-                maxDividend={maxDividend}
-                balancedResult={balancedResult}
-                resultDescription={
-                  <Table>
-                    <TableRow>
-                      <TableCell>Årliga intäkter</TableCell>
-                      <TableCell className="text-right">
-                        {totalRevenue}
-                      </TableCell>
-                    </TableRow>
-                  </Table>
-                }
-              />
-            <TaxTable
-              yearlyIncomeTax={yearlyIncomeTax}
-              incomeTaxPercentage={incomeTaxPercentage}
-              employerFee={employerFee}
-              profitTax={resultTax}
-              dividendTax={dividendTax}
-              setSalary={setSalary}
-              minTaxObject={minTaxObject}
-            />
-          </div>
+
+          <MoneyFlowBar
+            resultBeforeSalary={resultBeforeSalary}
+            salaryInHand={salaryAfterTax * 12}
+            dividend={dividendAfterTax}
+            taxes={totalTax}
+            pension={pensionYearly}
+            retained={balancedResult}
+          />
         </div>
-        <ChartCard
-          incomeChartData={incomeChartData}
-          salary={effectiveSalary}
-          setSalary={setSalary}
-          maxIncomeObject={maxIncomeObject}
-          taxChartData={taxChartData}
-          minTaxObject={minTaxObject}
-          combinedChartData={combinedChartData}
-        />
-      </MaxWidthSection>
-      <CalculationSteps />
+      </section>
     </>
   );
 };

@@ -1,6 +1,8 @@
 import type { Config } from "tailwindcss";
 import tailwindAnimate from "tailwindcss-animate";
 
+// Token values are raw hex/px CSS variables (see src/styles/globals.css),
+// so they are referenced with var() directly — not wrapped in hsl().
 const config: Config = {
   darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
@@ -14,54 +16,85 @@ const config: Config = {
     },
     extend: {
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
+        sans: ["Figtree", "system-ui", "sans-serif"],
       },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+        // Design tokens
+        page: "var(--color-page)",
+        surface: {
+          DEFAULT: "var(--color-surface)",
+          subtle: "var(--color-surface-subtle)",
         },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
-        },
+        ink: "var(--color-ink)",
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "var(--color-muted)",
+          foreground: "var(--color-muted)",
+        },
+        faint: "var(--color-faint)",
+        border: {
+          DEFAULT: "var(--color-border)",
+          strong: "var(--color-border-strong)",
+          dashed: "var(--color-border-dashed)",
+        },
+        primary: {
+          DEFAULT: "var(--color-primary)",
+          foreground: "var(--color-primary-fg)",
+          tint: "var(--color-primary-tint)",
+          "on-muted": "var(--color-on-primary-muted)",
+          "on-label": "var(--color-on-primary-label)",
+          hover: "var(--color-primary-hover)",
+        },
+        success: {
+          bg: "var(--color-success-bg)",
+          text: "var(--color-success-text)",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "var(--color-accent)",
+          deep: "var(--color-accent-deep)",
+          foreground: "var(--accent-foreground)",
+        },
+        warning: "var(--color-warning)",
+        chip: "var(--color-chip-bg)",
+        track: "var(--color-track)",
+        gridline: "var(--color-gridline)",
+        flow: {
+          tax: "var(--color-flow-tax)",
+          pension: "var(--color-flow-pension)",
+          retained: "var(--color-flow-retained)",
+        },
+        // shadcn/ui compatibility
+        background: "var(--background)",
+        foreground: "var(--foreground)",
+        secondary: {
+          DEFAULT: "var(--secondary)",
+          foreground: "var(--secondary-foreground)",
+        },
+        destructive: {
+          DEFAULT: "var(--destructive)",
+          foreground: "var(--destructive-foreground)",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "var(--card)",
+          foreground: "var(--card-foreground)",
         },
-        chart: {
-          "1": "hsl(var(--chart-1))",
-          "2": "hsl(var(--chart-2))",
-          "3": "hsl(var(--chart-3))",
-          "4": "hsl(var(--chart-4))",
-          "5": "hsl(var(--chart-5))",
-        },
+        input: "var(--input)",
+        ring: "var(--ring)",
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        sm: "var(--radius-sm)",
+        md: "var(--radius-md)",
+        lg: "var(--radius-lg)",
+        "lg-plus": "var(--radius-lg-plus)",
+        xl: "var(--radius-xl)",
+        pill: "var(--radius-pill)",
+      },
+      boxShadow: {
+        float: "var(--shadow-float)",
+        thumb: "var(--shadow-thumb)",
       },
       keyframes: {
         "accordion-down": {

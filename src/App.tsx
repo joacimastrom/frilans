@@ -1,51 +1,23 @@
-import "@fontsource/inter"; // Defaults to weight 400
-import "@fontsource/inter/600.css"; // Import specific weights if needed
-import "@fontsource/inter/700.css"; // Bold
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "@fontsource/figtree/400.css";
+import "@fontsource/figtree/500.css";
+import "@fontsource/figtree/600.css";
+import "@fontsource/figtree/700.css";
+import "@fontsource/figtree/800.css";
+import CalculationSteps from "./components/Form/CalculationSteps";
 import Form from "./components/Form/Form";
-import Hero from "./components/Hero";
-import HowItWorks from "./components/HowItWorks";
-
-const queryClient = new QueryClient();
+import Footer from "./components/Footer";
+import Header from "./components/Header";
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <div className="bg-gradient-to-br from-blue-50 to-blue-100">
-        <nav className="fixed top-0 left-0 w-full bg-white shadow-md py-4 px-6 flex justify-between items-center z-50">
-          <div className="text-xl font-bold text-blue-600">
-            Frilanskalkylatorn
-          </div>
-          <ul className="flex space-x-6 text-gray-700">
-            <li>
-              <a href="#features" className="hover:text-blue-600">
-                Hur det fungerar
-              </a>
-            </li>
-            <li>
-              <a href="#calculate" className="hover:text-blue-600">
-                Räkna
-              </a>
-            </li>
-            <li>
-              <a href="#contact" className="hover:text-blue-600">
-                Kontakt
-              </a>
-            </li>
-          </ul>
-        </nav>
-        <main className="flex flex-col items-center min-h-screen py-8">
-          <Hero />
-          <HowItWorks />
-          <Form />
-        </main>
-        <footer className="bg-gray-900 text-white text-center py-6 mt-12">
-          <p className="text-sm">
-            © 2024 Frilanskalkylatorn. Alla rättigheter förbehållna.
-          </p>
-        </footer>
-      </div>
-    </QueryClientProvider>
+    <div className="flex min-h-screen flex-col">
+      <Header />
+      <main className="flex-1">
+        <Form />
+        <CalculationSteps />
+      </main>
+      <Footer />
+    </div>
   );
 }
 
