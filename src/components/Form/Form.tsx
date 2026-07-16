@@ -239,7 +239,10 @@ const Form = () => {
                 </div>
                 <div className="mt-2.5 inline-block rounded-sm bg-success-bg px-3.5 py-[9px] text-[13.5px] text-success-text">
                   = <b>{addThousandSeparator(totalRevenue)} kr</b> i intäkter
-                  per år (249 arbetsdagar)
+                  per år (249 arbetsdagar
+                  {benefits.vacation > 0 &&
+                    `, varav ${benefits.vacation} semesterdagar dras av`}
+                  )
                 </div>
               </StepSection>
 
@@ -303,7 +306,7 @@ const Form = () => {
                         benefits: { ...benefits, vacation },
                       })
                     }
-                    hint={`Indirekt kostnad ${addThousandSeparator(
+                    hint={`Ej fakturerbara dagar · indirekt kostnad ${addThousandSeparator(
                       lostRevenue
                     )} kr`}
                   />
