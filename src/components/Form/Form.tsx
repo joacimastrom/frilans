@@ -42,13 +42,13 @@ type FormData = {
 
 const initialState: FormData = {
   revenue: {
-    hourlyRate: 800,
+    hourlyRate: 1000,
     scope: 100,
   },
   benefits: {
     salary: 45000,
     vacation: 25,
-    pension: 4.5,
+    pension: 10,
   },
   costs: [
     {
@@ -67,6 +67,12 @@ const initialState: FormData = {
       id: 1738783731573,
       description: "Försäkring",
       amount: 5000,
+      period: "yearly",
+    },
+    {
+      id: 1738783731574,
+      description: "Övrigt",
+      amount: 30000,
       period: "yearly",
     },
   ],
